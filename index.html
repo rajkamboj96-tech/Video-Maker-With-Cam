@@ -203,6 +203,16 @@
       color: #fecaca;
     }
 
+    .btn-play-rec {
+      color: #4ade80;
+    }
+
+    .btn-play-rec.active {
+      background: rgba(22, 163, 74, 0.9);
+      border-color: #4ade80;
+      color: #f0fdf4;
+    }
+
     .btn-rec.recording {
       background: rgba(245, 158, 11, 0.95);
       color: #0f172a;
@@ -652,7 +662,7 @@
           <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
         </button>
 
-        <button type="button" class="icon-btn btn-close-app" id="closeAppBtn" title="ਪ੍ਰੋਗਰਾਮ ਬੰਦ ਕਰੋ">
+        <button type="button" class="icon-btn btn-close-app" id="closeAppBtn" title="ਸਭ ਕੁਝ ਬੰਦ ਕਰੋ (Close Everything)">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="8.5" y1="8.5" x2="15.5" y2="15.5"/><line x1="15.5" y1="8.5" x2="8.5" y2="15.5"/></svg>
         </button>
 
@@ -671,6 +681,10 @@
 
         <button type="button" class="icon-btn btn-save" id="saveBtn" disabled title="MP4 ਵੀਡਿਓ ਸੇਵ ਕਰੋ">
           <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+
+        <button type="button" class="icon-btn btn-play-rec" id="playRecordBtn" disabled title="ਵੀਡਿਓ ਚਲਾਓ + ਇਕੱਠੇ ਰਿਕਾਰਡ ਕਰੋ">
+          <svg viewBox="0 0 24 24"><polygon points="2 4 11 12 2 20" fill="currentColor"/><circle cx="18" cy="12" r="5" fill="currentColor"/></svg>
         </button>
       </div>
 
@@ -777,6 +791,7 @@
     const zoomOutBtn = document.getElementById("zoomOutBtn");
     const recordBtn = document.getElementById("recordBtn");
     const saveBtn = document.getElementById("saveBtn");
+    const playRecordBtn = document.getElementById("playRecordBtn");
 
     const upperMuteBtn = document.getElementById("upperMuteBtn");
     const upperMuteIcon = document.getElementById("upperMuteIcon");
@@ -953,6 +968,7 @@
     let recordedBlob = null;
     let recordedIsMp4 = false;
     let isRecording = false;
+    let isPlayRecordActive = false; // true ਜਦੋਂ playRecordBtn ਰਾਹੀਂ ਵੀਡਿਓ+ਰਿਕਾਰਡਿੰਗ ਇਕੱਠੇ ਚਾਲੂ ਕੀਤੇ ਹੋਣ
     let timerInterval = null;
     let secondsElapsed = 0;
 
@@ -1155,36 +1171,50 @@
       else startCamera();
     });
 
-    // ====================== ਪ੍ਰੋਗਰਾਮ ਬੰਦ ਕਰੋ ======================
+    // ====================== ਸਭ ਕੁਝ ਬੰਦ ਕਰੋ (Close Everything) ======================
+    // ਟੈਬ ਬੰਦ ਨਹੀਂ ਕਰਦਾ — ਦੋਵੇਂ ਕੈਮਰੇ, ਚੱਲ ਰਹੀ ਰਿਕਾਰਡਿੰਗ ਅਤੇ ਚੱਲ ਰਹੀ ਅੱਪਲੋਡ ਵੀਡਿਓ ਬੰਦ ਕਰਕੇ
+    // ਪ੍ਰੋਗਰਾਮ ਨੂੰ ਸ਼ੁਰੂਆਤੀ (ਰਿਫਰੈੱਸ ਵਰਗੀ) ਹਾਲਤ ਵਿੱਚ ਲੈ ਆਉਂਦਾ ਹੈ। ਪਹਿਲਾਂ ਬਣੀ ਰਿਕਾਰਡ ਕੀਤੀ
+    // ਵੀਡਿਓ (ਜੇ ਹੋਵੇ) ਅਤੇ ਅੱਪਲੋਡ ਕੀਤੀ ਫ਼ਾਈਲ ਨਹੀਂ ਮਿਟਾਈ ਜਾਂਦੀ, ਤਾਂ ਜੋ ਲੋੜ ਪੈਣ 'ਤੇ ਸੇਵ/ਮੁੜ-ਚਲਾਈ ਜਾ ਸਕੇ।
 
-    function stopEverythingForClose() {
-      try { if (isRecording) stopRecording(); } catch (e) {}
-      try { if (cameraStream) cameraStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
-      try { if (cam2Stream) cam2Stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
-      try { if (uploadedObjectUrl) URL.revokeObjectURL(uploadedObjectUrl); } catch (e) {}
-      try { if (recordedBlobUrl) URL.revokeObjectURL(recordedBlobUrl); } catch (e) {}
-      try { uploadedVideo.pause(); uploadedVideo.src = ""; } catch (e) {}
-      try { cameraVideo.srcObject = null; } catch (e) {}
-      try { if (audioCtx) audioCtx.close(); } catch (e) {}
-    }
-
-    closeAppBtn.addEventListener("click", () => {
-      const sure = window.confirm("ਕੀ ਤੁਸੀਂ ਸੱਚਮੁੱਚ ਪ੍ਰੋਗਰਾਮ ਬੰਦ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ? ਕੈਮਰਾ, ਰਿਕਾਰਡਿੰਗ ਅਤੇ ਅੱਪਲੋਡ ਕੀਤੀ ਵੀਡਿਓ ਬੰਦ ਹੋ ਜਾਵੇਗੀ।");
+    function closeEverything() {
+      const sure = window.confirm(
+        "ਕੀ ਤੁਸੀਂ ਸਭ ਕੁਝ ਬੰਦ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ? ਦੋਵੇਂ ਕੈਮਰੇ, ਚੱਲ ਰਹੀ ਰਿਕਾਰਡਿੰਗ ਅਤੇ ਚੱਲ ਰਹੀ ਵੀਡਿਓ ਰੁਕ ਜਾਣਗੇ।"
+      );
       if (!sure) return;
 
-      stopEverythingForClose();
+      // ਚੱਲ ਰਹੀ ਰਿਕਾਰਡਿੰਗ ਬੰਦ ਕਰੋ (ਪਹਿਲਾਂ ਬਣ ਚੁੱਕੀ ਵੀਡਿਓ ਸੇਵ ਕਰਨ ਲਈ ਰਹਿਣ ਦਿੱਤੀ ਜਾਂਦੀ ਹੈ)
+      try { if (isRecording) stopRecording(); } catch (e) {}
 
-      // ਬ੍ਰਾਊਜ਼ਰ ਟੈਬ/ਵਿੰਡੋ ਆਪ ਬੰਦ ਕਰਨ ਦੀ ਕੋਸ਼ਿਸ਼ (ਸਿਰਫ਼ ਉਦੋਂ ਕੰਮ ਕਰਦਾ ਹੈ ਜਦੋਂ ਬ੍ਰਾਊਜ਼ਰ ਇਜਾਜ਼ਤ ਦੇਵੇ)
-      window.close();
+      // ਦੋਵੇਂ ਕੈਮਰੇ ਬੰਦ ਕਰੋ
+      try { if (cameraStream) stopCamera(); } catch (e) {}
+      try { if (cam2Stream) stopCam2(); } catch (e) {}
 
-      // ਜੇ ਬ੍ਰਾਊਜ਼ਰ ਨੇ ਟੈਬ ਬੰਦ ਕਰਨ ਤੋਂ ਰੋਕ ਦਿੱਤਾ (ਆਮ ਤੌਰ 'ਤੇ ਹੁੰਦਾ ਹੈ), ਤਾਂ ਸਕਰੀਨ ਖਾਲੀ ਕਰ ਕੇ ਦੱਸੋ
-      setTimeout(() => {
-        document.body.innerHTML =
-          '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#020617;color:#f8fafc;font-family:system-ui,sans-serif;text-align:center;padding:24px;">' +
-          '<div><div style="font-size:1.1rem;margin-bottom:8px;">ਪ੍ਰੋਗਰਾਮ ਬੰਦ ਕਰ ਦਿੱਤਾ ਗਿਆ ਹੈ।</div>' +
-          '<div style="font-size:0.85rem;color:#94a3b8;">ਤੁਸੀਂ ਹੁਣ ਇਸ ਟੈਬ ਨੂੰ ਖੁਦ ਬੰਦ ਕਰ ਸਕਦੇ ਹੋ।</div></div></div>';
-      }, 200);
-    });
+      // PIP ਮੋਡ ਚਾਲੂ ਹੋਵੇ ਤਾਂ ਬੰਦ ਕਰੋ
+      try {
+        if (pipMode) {
+          pipMode = false;
+          pipBtn.classList.remove("btn-pip-active");
+          splitDivider.style.display = "flex";
+          draggingPip = false;
+          pipPointers.clear();
+        }
+      } catch (e) {}
+
+      // ਅੱਪਲੋਡ ਕੀਤੀ ਚੱਲਦੀ ਵੀਡਿਓ ਰੋਕੋ ਅਤੇ ਸ਼ੁਰੂ ਤੋਂ ਰੱਖੋ (ਫ਼ਾਈਲ ਨਹੀਂ ਹਟਾਈ ਜਾਂਦੀ)
+      try {
+        if (hasUploadedVideo) {
+          uploadedVideo.pause();
+          uploadedVideo.currentTime = 0;
+          seekSlider.value = 0;
+          seekCurrentTime.textContent = "0:00";
+          updateSeekFill();
+        }
+      } catch (e) {}
+
+      showToast("ਸਭ ਕੁਝ ਬੰਦ ਕਰ ਦਿੱਤਾ ਗਿਆ।");
+    }
+
+    closeAppBtn.addEventListener("click", closeEverything);
 
     // ====================== ਵੀਡਿਓ ਅੱਪਲੋਡ ======================
 
@@ -1223,6 +1253,7 @@
         stopBtn.disabled = false;
         zoomInBtn.disabled = false;
         zoomOutBtn.disabled = false;
+        playRecordBtn.disabled = false;
 
         seekSlider.disabled = false;
         seekSlider.max = uploadedVideo.duration || 0;
@@ -1749,6 +1780,8 @@
         mediaRecorder.stop();
       }
       isRecording = false;
+      isPlayRecordActive = false;
+      playRecordBtn.classList.remove("active");
       recordBtn.classList.remove("recording");
       recBadge.style.display = "none";
       stopTimer();
@@ -1757,6 +1790,40 @@
     recordBtn.addEventListener("click", () => {
       if (isRecording) stopRecording();
       else startRecording();
+    });
+
+    // ====================== ਵੀਡਿਓ + ਰਿਕਾਰਡਿੰਗ ਇਕੱਠੇ ======================
+
+    playRecordBtn.addEventListener("click", async () => {
+      if (!hasUploadedVideo) {
+        showToast("ਪਹਿਲਾਂ ਹੇਠਲੀ ਵੀਡਿਓ ਅੱਪਲੋਡ ਕਰੋ।");
+        return;
+      }
+
+      if (isPlayRecordActive) {
+        // ਦੋਵੇਂ ਇਕੱਠੇ ਰੋਕੋ
+        stopRecording();
+        uploadedVideo.pause();
+        showToast("ਵੀਡਿਓ ਅਤੇ ਰਿਕਾਰਡਿੰਗ ਦੋਵੇਂ ਰੋਕ ਦਿੱਤੇ।");
+        return;
+      }
+
+      if (isRecording) {
+        showToast("ਪਹਿਲਾਂ ਤੋਂ ਹੀ ਰਿਕਾਰਡਿੰਗ ਚੱਲ ਰਹੀ ਹੈ।");
+        return;
+      }
+
+      // ਦੋਵੇਂ ਇਕੱਠੇ ਸ਼ੁਰੂ ਕਰੋ: ਵੀਡਿਓ ਸ਼ੁਰੂ ਤੋਂ ਚਲਾਓ ਅਤੇ ਉਸੇ ਪਲ ਰਿਕਾਰਡਿੰਗ ਸ਼ੁਰੂ ਕਰੋ
+      initAudioContext();
+      try { uploadedVideo.currentTime = 0; } catch (e) {}
+      updateLowerAudio();
+      await uploadedVideo.play().catch(() => {});
+      startRecording();
+      if (isRecording) {
+        isPlayRecordActive = true;
+        playRecordBtn.classList.add("active");
+        showToast("ਵੀਡਿਓ ਅਤੇ ਰਿਕਾਰਡਿੰਗ ਇਕੱਠੇ ਸ਼ੁਰੂ ਹੋ ਗਏ।");
+      }
     });
 
     // ====================== ਸੇਵ / ਡਾਊਨਲੋਡ ======================
