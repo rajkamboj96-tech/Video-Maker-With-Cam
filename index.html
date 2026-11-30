@@ -193,6 +193,16 @@
       border-color: #f87171;
     }
 
+    .btn-close-app {
+      color: #fca5a5;
+    }
+
+    .btn-close-app:hover:not(:disabled) {
+      background: rgba(220, 38, 38, 0.3);
+      border-color: #f87171;
+      color: #fecaca;
+    }
+
     .btn-rec.recording {
       background: rgba(245, 158, 11, 0.95);
       color: #0f172a;
@@ -642,8 +652,8 @@
           <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
         </button>
 
-        <button type="button" class="icon-btn" id="switchCamBtn" disabled title="ਫਰੰਟ / ਬੈਕ ਕੈਮਰਾ">
-          <svg viewBox="0 0 24 24"><path d="M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>
+        <button type="button" class="icon-btn btn-close-app" id="closeAppBtn" title="ਪ੍ਰੋਗਰਾਮ ਬੰਦ ਕਰੋ">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="8.5" y1="8.5" x2="15.5" y2="15.5"/><line x1="15.5" y1="8.5" x2="8.5" y2="15.5"/></svg>
         </button>
 
         <div class="audio-pill" title="ਉੱਪਰਲੀ ਵੀਡਿਓ ਦੀ ਆਵਾਜ਼">
@@ -757,7 +767,7 @@
     const uploadedVideo = document.getElementById("uploadedVideo");
 
     const startCamBtn = document.getElementById("startCamBtn");
-    const switchCamBtn = document.getElementById("switchCamBtn");
+    const closeAppBtn = document.getElementById("closeAppBtn");
     const videoUpload = document.getElementById("videoUpload");
     const playPauseBtn = document.getElementById("playPauseBtn");
     const stopBtn = document.getElementById("stopBtn");
@@ -1039,9 +1049,7 @@
 
     async function refreshDeviceList() {
       try {
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const cams = devices.filter((d) => d.kind === "videoinput");
-        switchCamBtn.disabled = cams.length < 2;
+        await navigator.mediaDevices.enumerateDevices();
       } catch (e) { /* ignore */ }
     }
 
@@ -1126,7 +1134,6 @@
       cameraVideo.srcObject = null;
       startCamBtn.classList.remove("btn-cam-active");
       startCamBtn.title = "ਕੈਮਰਾ ਚਾਲੂ ਕਰੋ";
-      switchCamBtn.disabled = true;
       showToast("ਕੈਮਰਾ ਬੰਦ ਕਰ ਦਿੱਤਾ ਗਿਆ।");
     }
 
@@ -1148,9 +1155,35 @@
       else startCamera();
     });
 
-    switchCamBtn.addEventListener("click", async () => {
-      currentFacingMode = currentFacingMode === "user" ? "environment" : "user";
-      if (cameraStream) await startCamera();
+    // ====================== ਪ੍ਰੋਗਰਾਮ ਬੰਦ ਕਰੋ ======================
+
+    function stopEverythingForClose() {
+      try { if (isRecording) stopRecording(); } catch (e) {}
+      try { if (cameraStream) cameraStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+      try { if (cam2Stream) cam2Stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+      try { if (uploadedObjectUrl) URL.revokeObjectURL(uploadedObjectUrl); } catch (e) {}
+      try { if (recordedBlobUrl) URL.revokeObjectURL(recordedBlobUrl); } catch (e) {}
+      try { uploadedVideo.pause(); uploadedVideo.src = ""; } catch (e) {}
+      try { cameraVideo.srcObject = null; } catch (e) {}
+      try { if (audioCtx) audioCtx.close(); } catch (e) {}
+    }
+
+    closeAppBtn.addEventListener("click", () => {
+      const sure = window.confirm("ਕੀ ਤੁਸੀਂ ਸੱਚਮੁੱਚ ਪ੍ਰੋਗਰਾਮ ਬੰਦ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ? ਕੈਮਰਾ, ਰਿਕਾਰਡਿੰਗ ਅਤੇ ਅੱਪਲੋਡ ਕੀਤੀ ਵੀਡਿਓ ਬੰਦ ਹੋ ਜਾਵੇਗੀ।");
+      if (!sure) return;
+
+      stopEverythingForClose();
+
+      // ਬ੍ਰਾਊਜ਼ਰ ਟੈਬ/ਵਿੰਡੋ ਆਪ ਬੰਦ ਕਰਨ ਦੀ ਕੋਸ਼ਿਸ਼ (ਸਿਰਫ਼ ਉਦੋਂ ਕੰਮ ਕਰਦਾ ਹੈ ਜਦੋਂ ਬ੍ਰਾਊਜ਼ਰ ਇਜਾਜ਼ਤ ਦੇਵੇ)
+      window.close();
+
+      // ਜੇ ਬ੍ਰਾਊਜ਼ਰ ਨੇ ਟੈਬ ਬੰਦ ਕਰਨ ਤੋਂ ਰੋਕ ਦਿੱਤਾ (ਆਮ ਤੌਰ 'ਤੇ ਹੁੰਦਾ ਹੈ), ਤਾਂ ਸਕਰੀਨ ਖਾਲੀ ਕਰ ਕੇ ਦੱਸੋ
+      setTimeout(() => {
+        document.body.innerHTML =
+          '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#020617;color:#f8fafc;font-family:system-ui,sans-serif;text-align:center;padding:24px;">' +
+          '<div><div style="font-size:1.1rem;margin-bottom:8px;">ਪ੍ਰੋਗਰਾਮ ਬੰਦ ਕਰ ਦਿੱਤਾ ਗਿਆ ਹੈ।</div>' +
+          '<div style="font-size:0.85rem;color:#94a3b8;">ਤੁਸੀਂ ਹੁਣ ਇਸ ਟੈਬ ਨੂੰ ਖੁਦ ਬੰਦ ਕਰ ਸਕਦੇ ਹੋ।</div></div></div>';
+      }, 200);
     });
 
     // ====================== ਵੀਡਿਓ ਅੱਪਲੋਡ ======================
@@ -1739,6 +1772,31 @@
       });
     }
 
+    // ਯੂਜ਼ਰ ਨੂੰ ਖੁਦ ਜਗ੍ਹਾ ਚੁਣਨ ਦਿਓ (ਸਿਰਫ਼ Chrome/Edge ਵਰਗੇ ਬ੍ਰਾਊਜ਼ਰ ਜੋ File System Access API ਸਮਰਥਿਤ ਕਰਦੇ ਹਨ)
+    // ਵਾਪਸੀ: true = ਸੇਵ ਹੋ ਗਈ, "cancelled" = ਯੂਜ਼ਰ ਨੇ ਖੁਦ ਰੱਦ ਕੀਤਾ, false = ਇਹ ਤਰੀਕਾ ਉਪਲਬਧ ਨਹੀਂ
+    async function saveWithLocationPicker(blob, filename, isMp4) {
+      if (!window.showSaveFilePicker) return false;
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: filename,
+          types: [
+            {
+              description: isMp4 ? "MP4 ਵੀਡਿਓ" : "WebM ਵੀਡਿਓ",
+              accept: { [isMp4 ? "video/mp4" : "video/webm"]: [isMp4 ? ".mp4" : ".webm"] }
+            }
+          ]
+        });
+        const writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        return true;
+      } catch (err) {
+        if (err && err.name === "AbortError") return "cancelled";
+        console.warn("ਜਗ੍ਹਾ ਚੁਣਨ ਵਾਲਾ ਤਰੀਕਾ ਅਸਫਲ, ਆਮ ਡਾਊਨਲੋਡ ਵਰਤਿਆ ਜਾਵੇਗਾ:", err);
+        return false;
+      }
+    }
+
     saveBtn.addEventListener("click", async () => {
       if (!recordedBlob) return;
       saveBtn.disabled = true;               // ਦੋ ਵਾਰ ਦਬਾਉਣ ਤੋਂ ਬਚਾਅ
@@ -1747,6 +1805,19 @@
       let done = false;
 
       try {
+        // ਪਹਿਲਾਂ ਪੁੱਛੋ ਕਿ ਵੀਡਿਓ ਕਿੱਥੇ ਸੇਵ ਕਰਨੀ ਹੈ (ਸਿਰਫ਼ ਆਮ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ, wrapped ਐਪ ਵਿੱਚ ਨਹੀਂ)
+        if (!IS_WRAPPED_APP) {
+          const pickResult = await saveWithLocationPicker(recordedBlob, filename, recordedIsMp4);
+          if (pickResult === true) {
+            done = true;
+            showToast("ਵੀਡਿਓ ਤੁਹਾਡੀ ਚੁਣੀ ਹੋਈ ਜਗ੍ਹਾ 'ਤੇ ਸੇਵ ਹੋ ਗਈ।");
+          } else if (pickResult === "cancelled") {
+            done = true; // ਯੂਜ਼ਰ ਨੇ ਖੁਦ ਰੱਦ ਕੀਤਾ, ਆਪਣੇ-ਆਪ ਡਾਊਨਲੋਡ ਨਾ ਕਰੋ
+            showToast("ਸੇਵ ਕਰਨਾ ਰੱਦ ਕੀਤਾ ਗਿਆ।");
+          }
+          // pickResult === false ਮਤਲਬ ਇਹ ਬ੍ਰਾਊਜ਼ਰ ਸਮਰਥਿਤ ਨਹੀਂ — ਹੇਠਾਂ ਆਮ ਤਰੀਕਾ ਅਜ਼ਮਾਇਆ ਜਾਵੇਗਾ
+        }
+
         if (IS_WRAPPED_APP) {
           // 1) ਸਿਸਟਮ ਸ਼ੇਅਰ / ਸੇਵ ਸ਼ੀਟ (ਪੂਰੀ ਫ਼ਾਈਲ ਸਿੱਧੀ ਦਿੱਤੀ ਜਾਂਦੀ ਹੈ)
           try {
@@ -1767,7 +1838,8 @@
             if (bridge && bridge.share && typeof bridge.share.downloadFile === "function") {
               try {
                 const dataUrl = await blobToDataUrl(recordedBlob);
-                bridge.share.downloadFile({ url: dataUrl, filename: filename, open: true });
+                // open: false — ਡਾਊਨਲੋਡ ਹੁੰਦਿਆਂ ਹੀ ਵੀਡਿਓ ਕਿਸੇ ਪਲੇਅਰ ਵਿੱਚ ਆਪਣੇ-ਆਪ ਨਹੀਂ ਖੁੱਲ੍ਹੇਗੀ
+                bridge.share.downloadFile({ url: dataUrl, filename: filename, open: false });
                 done = true;
               } catch (err) { /* ਅਗਲਾ ਤਰੀਕਾ */ }
             }
